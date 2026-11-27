@@ -11,6 +11,13 @@ from typing import Any
 from tramoya.pacing import Pacing
 
 _TAIL_SECONDS = 0.5
+WORDS_PER_MINUTE = 150.0  # a calm narration pace; the voice models land close to it
+
+
+def estimate_seconds(text: str) -> float:
+    """How long a voice takes to read `text`, from its word count; 0.0 for no text."""
+    words = len(text.split())
+    return words * 60.0 / WORDS_PER_MINUTE + _TAIL_SECONDS if words else 0.0
 
 
 class Script(Mapping[str, dict[str, str]]):

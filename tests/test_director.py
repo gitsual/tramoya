@@ -197,3 +197,35 @@ def test_run_profile_refuses_to_launch_when_something_already_answers(
     with pytest.raises(RuntimeError, match="already answers"):
         director.run_profile(profile, tmp_path / "out", rehearse=True)
     assert started == []
+
+
+def test_say_without_seconds_holds_the_view_for_the_narration(tmp_path: Path, fake_browser,
+                                                              monkeypatch) -> None:
+    """No clip yet and no number: the take still holds the current screen as long as the voice
+    will take (estimated from the text), so `assemble` has nothing to stretch."""
+    said: list[tuple[str, float]] = []
+
+    class SpyNarrator:
+        def __init__(self, *a, **k) -> None: ...
+
+        def say(self, key: str, fallback: float = 0.0, wait: bool = True) -> float:
+            said.append((key, fallback))
+            return fallback
+
+    monkeypatch.setattr(director, "Narrator", SpyNarrator)
+    text = " ".join(["word"] * 30)
+    profile = Profile(name="N", url="http://127.0.0.1:1/", languages=["en"], root=tmp_path,
+                      scenes=[Scene("a", "A", {"en": text}, ["point h1", "say"]),
+                              Scene("b", "B", {"en": text}, ["say 7"]),
+                              Scene("c", "C", {"en": ""}, ["say"])])
+    director.run_profile(profile, tmp_path / "out", rehearse=True)
+    (_, a), (_, b), (_, c) = said
+    assert 11.0 <= a <= 13.5  # 30 words at ~150 wpm plus a short tail
+    assert b == 7.0  # an explicit number still wins
+    assert c == 0.0  # nothing to say, nothing to hold
+
+
+def test_estimate_seconds_scales_with_words() -> None:
+    from tramoya.narration import estimate_seconds
+    assert estimate_seconds("") == 0.0
+    assert estimate_seconds("one two") < estimate_seconds(" ".join(["w"] * 40))

@@ -134,7 +134,7 @@ VERBS: dict[str, tuple[int, int, str]] = {
     "press": (1, 1, "press <key>"),
     "goto": (1, 1, "goto <path or url>"),
     "beat": (1, 1, "beat <seconds>"),
-    "say": (0, 1, "say [fallback seconds]  (plays this scene's narration)"),
+    "say": (0, 1, "say [fallback seconds]  (holds the view while it plays this scene's narration)"),
     "wait": (2, 2, "wait <selector> | <max seconds>  (a wait window the montage speeds up)"),
 }
 

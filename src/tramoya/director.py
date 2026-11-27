@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from tramoya.marks import Marks
-from tramoya.narration import Narrator, wav_seconds
+from tramoya.narration import Narrator, estimate_seconds, wav_seconds
 from tramoya.pacing import Pacing
 from tramoya.profile import Profile, run_steps
 from tramoya.snapshots import write_snapshot
@@ -139,8 +139,11 @@ def run_profile(
             marks.t0 = time.time()
             video_path = Path(stage.page.video.path())
             for scene in profile.scenes:
-                def say(fallback: float, key: str = f"scene-{scene.name}") -> None:
-                    narrator.say(key, fallback=fallback)
+                def say(fallback: float, key: str = f"scene-{scene.name}",
+                        text: str = scene.narration.get(pacing.lang, "")) -> None:
+                    # `say` with no number: hold the current view for as long as the voice will
+                    # take, so the screen reached at the end of a scene is seen while narrated.
+                    narrator.say(key, fallback=fallback or estimate_seconds(text))
 
                 with marks.scene(scene.name, scene.label):
                     stage.caption(scene.label)
