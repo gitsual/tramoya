@@ -23,6 +23,8 @@ from typing import Any
 from tramoya.marks import Marks
 from tramoya.pacing import Pacing
 
+DETACHED_RETRY_SECONDS = 5.0  # how long a step keeps re-resolving an element that is being re-rendered
+
 OVERLAY_JS = """
 // ids: #tramoya-cursor, #tramoya-ripple, #tramoya-caption
 (() => {
@@ -135,27 +137,46 @@ class Stage:
         self.page.mouse.move(x, y, steps=steps)
         self._x, self._y = x, y
 
+    def _retry_detached(self, action: Callable[[], Any]) -> Any:
+        """Run `action`, which resolves its locator afresh each time, again while the element is
+        re-rendered under it (a framework swapping a loading placeholder for the final element
+        raises 'Element is not attached to the DOM'), until `DETACHED_RETRY_SECONDS` pass."""
+        deadline = time.monotonic() + DETACHED_RETRY_SECONDS
+        while True:
+            try:
+                return action()
+            except Exception as exc:  # noqa: BLE001 -- only the detached case is retried
+                if "not attached to the DOM" not in str(exc) or time.monotonic() >= deadline:
+                    raise
+                self.page.wait_for_timeout(50)
+
     def point_at(self, selector: str) -> None:
         """Scroll an element into view and move the cursor to its center."""
-        locator = self.page.locator(selector).first
-        locator.scroll_into_view_if_needed()
-        box = locator.bounding_box()
-        if not box:
-            raise RuntimeError(f"element not visible: {selector}")
-        self.move_to_xy(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        def attempt() -> None:
+            locator = self.page.locator(selector).first
+            locator.scroll_into_view_if_needed()
+            box = locator.bounding_box()
+            if not box:
+                raise RuntimeError(f"element not visible: {selector}")
+            self.move_to_xy(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+        self._retry_detached(attempt)
 
     def click(self, selector: str, note: str = "") -> None:
         self.point_at(selector)
-        self.page.locator(selector).first.click()
+        self._retry_detached(lambda: self.page.locator(selector).first.click())
 
     def click_text(self, text: str, exact: bool = True) -> None:
-        locator = self.page.get_by_text(text, exact=exact).first
-        locator.scroll_into_view_if_needed()
-        box = locator.bounding_box()
-        if not box:
-            raise RuntimeError(f"text not visible: {text}")
-        self.move_to_xy(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        locator.click()
+        def attempt() -> None:
+            locator = self.page.get_by_text(text, exact=exact).first
+            locator.scroll_into_view_if_needed()
+            box = locator.bounding_box()
+            if not box:
+                raise RuntimeError(f"text not visible: {text}")
+            self.move_to_xy(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            locator.click()
+
+        self._retry_detached(attempt)
 
     def type_into(self, selector: str, text: str, delay: int = 40) -> None:
         self.click(selector)

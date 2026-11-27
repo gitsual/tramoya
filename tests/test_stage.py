@@ -497,3 +497,49 @@ def test_caption_survives_goto_in_a_real_browser() -> None:
         page.wait_for_function("document.getElementById('tramoya-caption')?.textContent === 'scene one'",
                                timeout=3000)
         browser.close()
+
+
+_SWAPPING_PAGE = """data:text/html,<body><p id=m class=m>loading</p><script>
+let n = 0;
+const swap = () => {
+  const old = document.querySelector('.m'); const fresh = document.createElement('p');
+  fresh.className = 'm'; fresh.id = 'm'; fresh.textContent = 'final ' + (++n); old.replaceWith(fresh);
+};
+const timer = setInterval(() => { swap(); if (n >= 40) clearInterval(timer); }, 15);
+</script></body>"""
+
+
+def test_point_and_click_survive_an_element_re_rendered_under_them() -> None:
+    """Angular swaps a loading `p-message` for the final one right after a goto: the step
+    re-resolves the locator instead of failing with 'Element is not attached to the DOM'."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_context().new_page()
+        stage = Stage(page, Pacing(sleep=lambda _s: None), Marks(t0=0.0, clock=lambda: 0.0))
+        for step in (stage.point_at, stage.click):
+            page.goto(_SWAPPING_PAGE)
+            step(".m")
+        browser.close()
+
+
+def test_point_retries_when_the_element_detaches_between_calls() -> None:
+    class Flaky(FakeLocator):
+        failures = 2
+
+        def bounding_box(self):
+            if Flaky.failures:
+                Flaky.failures -= 1
+                raise RuntimeError("Element is not attached to the DOM")
+            return super().bounding_box()
+
+    page = FakeBoundPage()
+    page.locators["h1"] = Flaky(page, "h1")
+    stage, _ = _stage(page)
+    stage.point_at("h1")
+    assert page.mouse.moves[-1][:2] == (60.0, 40.0)
+    other = FakeBoundPage()
+    other.locators["h1"] = type("Dead", (FakeLocator,), {
+        "bounding_box": lambda self: (_ for _ in ()).throw(ValueError("boom"))})(other, "h1")
+    with pytest.raises(ValueError):
+        _stage(other)[0].point_at("h1")
