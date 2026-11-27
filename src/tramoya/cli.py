@@ -82,20 +82,42 @@ def _offset_for(video: Path, explicit: float | None) -> float:
     return read_sidecar(sidecar) if sidecar.exists() else 0.0
 
 
+FINISHES = {"premiere": "estreno", "demo": "demo"}  # CLI name -> tramoya.estreno mode
+
+
 def cmd_assemble(args: argparse.Namespace) -> int:
+    finish = args.finish
+    if finish is not None and finish not in FINISHES:
+        print(f"assemble: unknown finish {finish!r} (choose from: {', '.join(FINISHES)})",
+              file=sys.stderr)
+        return 2
     runner = Runner(dry_run=args.dry_run)
     video = Path(args.video)
     offset = _offset_for(video, args.offset)
-    table = assemble_marks(
-        runner, video, Path(args.marks), Path(args.voice_dir), Path(args.out),
-        offset=offset, lang=args.lang,
-    )
-    if args.dry_run:
-        _print_calls(runner)
-    else:
+    out = Path(args.out)
+    with tempfile.TemporaryDirectory(prefix="tramoya-finish-") as tmp:
+        cut = Path(tmp) / "cut.mp4" if finish and not args.dry_run else out
+        table = assemble_marks(
+            runner, video, Path(args.marks), Path(args.voice_dir), cut,
+            offset=offset, lang=args.lang,
+        )
+        if args.dry_run:
+            _print_calls(runner)
+            if finish:
+                print(f"# then the {finish} finish would stage the cut into {out}")
+            return 0
         for name, raw, final in table:
             print(f"scene {name}: {raw:6.1f}s raw -> {final:6.1f}s final")
-        print(f"assembled {args.out}")
+        if finish:
+            from tramoya import estreno
+            labels = {m.key.split(":")[1]: m.label for m in load_marks(Path(args.marks))
+                      if m.key.startswith("scene:") and m.key.endswith(":start")}
+            estreno.estrenar(
+                cut, [(labels.get(name) or name, final) for name, _raw, final in table], out,
+                titulo=args.title or out.stem, formato=args.format, lang=args.lang,
+                modo=FINISHES[finish],
+            )
+    print(f"assembled {out}")
     return 0
 
 
@@ -476,6 +498,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offset", type=float, default=None,
                    help="director-vs-recorder offset; defaults to <video>.offset.json")
     p.add_argument("--lang", default="en")
+    p.add_argument("--finish", default=None, metavar="{premiere,demo}",
+                   help="stage the cut in the theatre (needs the playwright extra): "
+                        "premiere = curtain, scene count and cue sheet; demo = the same without the count")
+    p.add_argument("--title", default=None, help="with --finish: the show's title (default: the output name)")
+    p.add_argument("--format", default="horizontal", choices=["horizontal", "vertical"],
+                   help="with --finish: the film's shape")
     _add_dry_run(p)
     p.set_defaults(fn=cmd_assemble)
 

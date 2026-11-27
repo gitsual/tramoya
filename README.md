@@ -572,6 +572,23 @@ tramoya music bed --out bed.wav && tramoya music mix --video deck-captions.mp4 -
 tramoya cues marks --cues take.cues --meta take.meta --duration 297.4 --out marks.json   # a single continuous take
 ```
 
+**Finishes from the command line.** `assemble --finish premiere|demo` stages the cut in the theatre, as the window
+does: *premiere* adds the curtain, scene count and cue sheet; *demo* is the same stage without the count. Needs the
+`playwright` extra; `--title` and `--format horizontal|vertical` shape the film. Any other name is refused (exit 2).
+
+```bash
+tramoya assemble --video take.webm --marks marks.json --voice-dir voices/en --out premiere.mp4 --finish premiere --title "Notes"
+```
+
+<details>
+<summary><b>Acabados desde la línea de comandos</b></summary>
+
+`assemble --finish premiere|demo` pone el montaje en la sala, igual que la ventana: *premiere* (el estreno) añade
+telón, recuento de escenas y hoja de cues; *demo* es la misma sala sin el recuento. Necesita el extra `playwright`;
+`--title` y `--format horizontal|vertical` dan forma a la película. Cualquier otro nombre se rechaza (código 2).
+
+</details>
+
 ---
 
 <a id="architecture"></a>

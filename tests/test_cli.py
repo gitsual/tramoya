@@ -369,3 +369,59 @@ def test_snapshots_diff_exits_nonzero_when_a_scene_changed(tmp_path: Path, capsy
     rc = cli.main(["snapshots", "diff", str(tmp_path / "a"), str(tmp_path / "b")])
     assert rc == 1
     assert "welcome: changed" in capsys.readouterr().out
+
+
+def _stub_assembly(monkeypatch: pytest.MonkeyPatch):
+    """assemble_marks writes a placeholder cut; estrenar records what it was asked."""
+    from tramoya import estreno
+
+    asked: dict = {}
+
+    def fake_assemble(runner, video, marks, voice_dir, out, offset=0.0, lang="en"):
+        Path(out).write_bytes(b"cut")
+        asked["cut"] = Path(out)
+        return [("welcome", 5.0, 6.0), ("search", 4.0, 4.0)]
+
+    def fake_estrenar(video, escenas, salida, **kw):
+        asked.update(video=Path(video), escenas=escenas, salida=Path(salida), **kw)
+        Path(salida).write_bytes(b"film")
+        return estreno.plan(escenas, 10.0)
+
+    monkeypatch.setattr(cli, "assemble_marks", fake_assemble)
+    monkeypatch.setattr(estreno, "estrenar", fake_estrenar)
+    return asked
+
+
+@pytest.mark.parametrize("finish, mode", [("premiere", "estreno"), ("demo", "demo")])
+def test_assemble_finish_stages_the_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                        finish: str, mode: str) -> None:
+    asked = _stub_assembly(monkeypatch)
+    out = tmp_path / "film.mp4"
+    rc = cli.main(["assemble", "--video", "take.webm", "--marks", str(FIXTURES / "legacy-marks-v11.json"),
+                   "--voice-dir", str(tmp_path), "--out", str(out), "--lang", "es",
+                   "--finish", finish, "--title", "Notes"])
+    assert rc == 0
+    assert asked["modo"] == mode and asked["titulo"] == "Notes" and asked["lang"] == "es"
+    assert asked["salida"] == out and out.read_bytes() == b"film"
+    assert asked["video"] != out  # the plain cut is an intermediate, not the deliverable
+    assert [d for _t, d in asked["escenas"]] == [6.0, 4.0]
+
+
+def test_assemble_without_finish_stays_a_plain_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = _stub_assembly(monkeypatch)
+    out = tmp_path / "plain.mp4"
+    assert cli.main(["assemble", "--video", "t.webm", "--marks", str(FIXTURES / "legacy-marks-v11.json"),
+                     "--voice-dir", str(tmp_path), "--out", str(out)]) == 0
+    assert asked["cut"] == out and "modo" not in asked
+
+
+@pytest.mark.parametrize("extra", [[], ["--dry-run"]])
+def test_assemble_refuses_an_unknown_finish(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                            extra: list[str]) -> None:
+    rc = cli.main(["assemble", "--video", "t.webm", "--marks", str(FIXTURES / "legacy-marks-v11.json"),
+                   "--voice-dir", str(tmp_path), "--out", str(tmp_path / "o.mp4"),
+                   "--finish", "trailer", *extra])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "unknown finish" in err and "premiere" in err and "demo" in err
+    assert not (tmp_path / "o.mp4").exists()
