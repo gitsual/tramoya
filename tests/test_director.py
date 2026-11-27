@@ -229,3 +229,18 @@ def test_estimate_seconds_scales_with_words() -> None:
     from tramoya.narration import estimate_seconds
     assert estimate_seconds("") == 0.0
     assert estimate_seconds("one two") < estimate_seconds(" ".join(["w"] * 40))
+
+
+def test_estimate_seconds_is_calibrated_per_language() -> None:
+    """Measured on Kokoro clips: Spanish 334 words in 120.2 s over 7 scenes, English 282 words
+    in 109.2 s over 6 scenes. The estimate lands within 8 % of the real durations."""
+    from tramoya.narration import estimate_seconds
+    spanish = [(72, 23.73), (48, 17.15), (59, 20.85), (42, 15.2), (31, 12.05), (46, 16.62),
+               (36, 14.6)]
+    english = [(67, 23.4), (42, 16.8), (56, 22.27), (39, 14.88), (42, 17.0), (36, 14.8)]
+    for lang, scenes in (("es", spanish), ("en", english)):
+        estimated = sum(estimate_seconds(" ".join(["w"] * n), lang) for n, _ in scenes)
+        real = sum(d for _, d in scenes)
+        assert abs(estimated - real) / real < 0.08, (lang, estimated, real)
+    text = " ".join(["w"] * 40)
+    assert estimate_seconds(text, "es") < estimate_seconds(text, "xx") == estimate_seconds(text)

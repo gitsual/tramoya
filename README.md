@@ -410,7 +410,7 @@ tramoya direct tramoya.toml --out out --url https://staging.example.com/   # the
 | `type <selector> \| <text>` · `select <selector> \| <value>` · `clear <selector>` | Fill a field, choose an option, empty a field. |
 | `point <selector>` | Scroll it into view and rest the cursor on it, without clicking. |
 | `scroll <px>` · `press <key>` · `goto <path>` | Scroll, press a key, navigate; the target resolves against the application URL like a browser link (`?x=y` replaces the query, `/path` the path, a full URL stands as it is; a bare path such as `C:\a\i.html` or `/home/x/i.html` as the app URL becomes a `file:` URI). The caption band survives the page load. |
-| `say [seconds]` | Play the scene's narration in the chosen language, or, with no clip yet, hold the current view for the time the text takes to read (about 150 words a minute); `say 5` fixes the seconds by hand. Either way the scene lasts as long as its narration, so `assemble` has no last frame to stretch. |
+| `say [seconds]` | Play the scene's narration in the chosen language, or, with no clip yet, hold the current view for the time the text takes to read (measured on Kokoro: about 170 words a minute in Spanish, 160 in English, 150 for any other language, so the estimate is within a few percent; it does not synthesize the voice for you, run `tramoya tts` first for exact timing); `say 5` fixes the seconds by hand. Either way the scene lasts as long as its narration, so `assemble` has no last frame to stretch. |
 | `beat <seconds>` | A pause, scaled by `pace`. |
 | `wait <selector> \| <max seconds>` | Wait for something slow and mark it as a wait window; the assembly speeds it up and captions it. |
 

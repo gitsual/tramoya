@@ -143,7 +143,7 @@ def run_profile(
                         text: str = scene.narration.get(pacing.lang, "")) -> None:
                     # `say` with no number: hold the current view for as long as the voice will
                     # take, so the screen reached at the end of a scene is seen while narrated.
-                    narrator.say(key, fallback=fallback or estimate_seconds(text))
+                    narrator.say(key, fallback=fallback or estimate_seconds(text, pacing.lang))
 
                 with marks.scene(scene.name, scene.label):
                     stage.caption(scene.label)

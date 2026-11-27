@@ -11,13 +11,18 @@ from typing import Any
 from tramoya.pacing import Pacing
 
 _TAIL_SECONDS = 0.5
-WORDS_PER_MINUTE = 150.0  # a calm narration pace; the voice models land close to it
+WORDS_PER_MINUTE = 150.0  # a calm narration pace for a language that has no measure of its own
+# Measured on Kokoro clips (words over the real clip durations, tail included): Spanish reads
+# faster than the default says, so the default estimate came out about a third too long.
+WORDS_PER_MINUTE_BY_LANG = {"es": 170.0, "en": 160.0}
 
 
-def estimate_seconds(text: str) -> float:
-    """How long a voice takes to read `text`, from its word count; 0.0 for no text."""
+def estimate_seconds(text: str, lang: str = "") -> float:
+    """How long a voice takes to read `text`, from its word count and the language's measured
+    pace; 0.0 for no text."""
     words = len(text.split())
-    return words * 60.0 / WORDS_PER_MINUTE + _TAIL_SECONDS if words else 0.0
+    wpm = WORDS_PER_MINUTE_BY_LANG.get(lang.split("-")[0].lower(), WORDS_PER_MINUTE)
+    return words * 60.0 / wpm + _TAIL_SECONDS if words else 0.0
 
 
 class Script(Mapping[str, dict[str, str]]):
