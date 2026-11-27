@@ -425,3 +425,17 @@ def test_assemble_refuses_an_unknown_finish(tmp_path: Path, capsys: pytest.Captu
     err = capsys.readouterr().err
     assert "unknown finish" in err and "premiere" in err and "demo" in err
     assert not (tmp_path / "o.mp4").exists()
+
+
+def test_python_dash_m_tramoya_runs_the_cli() -> None:
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    env = {**os.environ, "PYTHONPATH": str(src)}
+    done = subprocess.run([sys.executable, "-m", "tramoya", "--help"], env=env,
+                          capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert "tramoya" in done.stdout
