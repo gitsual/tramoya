@@ -22,7 +22,7 @@ from typing import Any
 from tramoya.marks import Marks
 from tramoya.narration import Narrator, estimate_seconds, wav_seconds
 from tramoya.pacing import Pacing
-from tramoya.profile import Profile, run_steps
+from tramoya.profile import Profile, as_url, run_steps
 from tramoya.snapshots import write_snapshot
 from tramoya.stage import http_ready, open_stage
 
@@ -107,7 +107,7 @@ def run_profile(
     out.mkdir(parents=True, exist_ok=True)
 
     launch = launch if launch is not None else profile.launch
-    target = url or profile.url or profile.ready
+    target = as_url(url or profile.url or profile.ready or "") or None
     ready = profile.ready or target
     state_file = storage_state if storage_state is not None else profile.storage_state
     state_path = (profile.root / state_file) if state_file else None

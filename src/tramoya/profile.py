@@ -12,10 +12,11 @@ because the standard library has no TOML writer and the shape is small.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from urllib.parse import urljoin
 
@@ -156,11 +157,24 @@ def parse_step(line: str) -> Step:
     return Step(verb, args)
 
 
+_WINDOWS_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def as_url(location: str) -> str:
+    """A bare filesystem path (`C:\\a\\i.html`, `C:/a/i.html`, `/home/x/i.html`) as a `file:`
+    URI; anything else, URLs included, is returned as it is. Without this `C:` reads as a scheme."""
+    if _WINDOWS_PATH.match(location):
+        return PureWindowsPath(location).as_uri()
+    if location.startswith("/") and not location.startswith("//"):
+        return PurePosixPath(location).as_uri()
+    return location
+
+
 def resolve_url(base_url: str, target: str) -> str:
     """Resolve a `goto` target against the application URL the way a browser resolves a link
     (RFC 3986): `?q=1` replaces the query, `/path` replaces the path, `page` is relative to the
     base's directory and an absolute URL stands as it is."""
-    return urljoin(base_url, target) if base_url else target
+    return urljoin(as_url(base_url), target) if base_url else target
 
 
 def run_steps(

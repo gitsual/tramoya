@@ -193,3 +193,28 @@ def test_goto_resolves_like_a_browser_link(base: str, target: str, expected: str
     stage = FakeStage()
     run_steps(stage, [f"goto {target}"], say=lambda fallback: None, base_url=base)
     assert stage.calls == [("goto", expected)]
+
+
+@pytest.mark.parametrize("base, target, expected", [
+    (r"C:\a\i.html", "?x=1", "file:///C:/a/i.html?x=1"),
+    ("C:/a/i.html", "other.html", "file:///C:/a/other.html"),
+    ("/home/x/i.html", "?x=1", "file:///home/x/i.html?x=1"),
+    ("/home/x/i.html", "http://other/y", "http://other/y"),
+])
+def test_resolve_url_turns_a_filesystem_base_into_a_file_uri(base: str, target: str,
+                                                              expected: str) -> None:
+    from tramoya.profile import resolve_url
+    assert resolve_url(base, target) == expected
+
+
+@pytest.mark.parametrize("path, expected", [
+    (r"C:\a\i.html", "file:///C:/a/i.html"),
+    ("C:/a/i.html", "file:///C:/a/i.html"),
+    ("/home/x/i.html", "file:///home/x/i.html"),
+    ("http://app/x", "http://app/x"),
+    ("file:///a/b.html", "file:///a/b.html"),
+    ("", ""),
+])
+def test_as_url_only_rewrites_bare_filesystem_paths(path: str, expected: str) -> None:
+    from tramoya.profile import as_url
+    assert as_url(path) == expected

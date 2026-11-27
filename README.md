@@ -409,7 +409,7 @@ tramoya direct tramoya.toml --out out --url https://staging.example.com/   # the
 | `click <selector>` · `click_text <text>` | Move the cursor there, show the click, click. Selectors are Playwright's: CSS, `text=`, `role=button[name="Save"]`. |
 | `type <selector> \| <text>` · `select <selector> \| <value>` · `clear <selector>` | Fill a field, choose an option, empty a field. |
 | `point <selector>` | Scroll it into view and rest the cursor on it, without clicking. |
-| `scroll <px>` · `press <key>` · `goto <path>` | Scroll, press a key, navigate; the target resolves against the application URL like a browser link (`?x=y` replaces the query, `/path` the path, a full URL stands as it is). The caption band survives the page load. |
+| `scroll <px>` · `press <key>` · `goto <path>` | Scroll, press a key, navigate; the target resolves against the application URL like a browser link (`?x=y` replaces the query, `/path` the path, a full URL stands as it is; a bare path such as `C:\a\i.html` or `/home/x/i.html` as the app URL becomes a `file:` URI). The caption band survives the page load. |
 | `say [seconds]` | Play the scene's narration in the chosen language, or, with no clip yet, hold the current view for the time the text takes to read (about 150 words a minute); `say 5` fixes the seconds by hand. Either way the scene lasts as long as its narration, so `assemble` has no last frame to stretch. |
 | `beat <seconds>` | A pause, scaled by `pace`. |
 | `wait <selector> \| <max seconds>` | Wait for something slow and mark it as a wait window; the assembly speeds it up and captions it. |
