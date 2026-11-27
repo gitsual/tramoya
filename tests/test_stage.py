@@ -460,3 +460,40 @@ def test_snapshot_reads_the_aria_tree_and_tolerates_doubles_without_it() -> None
         pass
 
     assert Stage(Bare(), Pacing(pace=1.0, rehearse=True, lang="en"), Marks()).snapshot() == ""
+
+
+def test_stage_reinstalls_the_caption_after_every_load() -> None:
+    """A full page load wipes the overlay: the stage listens for DOMContentLoaded and puts the
+    current caption back."""
+    handlers: dict[str, object] = {}
+    page = FakeBoundPage()
+    page.on = lambda event, fn: handlers.__setitem__(event, fn)  # type: ignore[attr-defined]
+    stage, _ = _stage(page)
+    stage.caption("Search")
+    page.evaluated.clear()
+    handlers["domcontentloaded"](page)
+    assert [arg for _s, arg in page.evaluated] == ["Search"]
+    stage.caption("")
+    page.evaluated.clear()
+    handlers["domcontentloaded"](page)
+    assert page.evaluated == []  # nothing to restore
+
+
+def test_caption_survives_goto_in_a_real_browser() -> None:
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context()
+        context.add_init_script(OVERLAY_JS)
+        page = context.new_page()
+        stage = Stage(page, Pacing(sleep=lambda _s: None), Marks(t0=0.0, clock=lambda: 0.0))
+        page.goto("data:text/html,<h1>one</h1>")
+        stage.caption("scene one")
+        page.goto("data:text/html,<h1>two</h1>")
+        page.wait_for_function("document.getElementById('tramoya-caption')?.textContent === 'scene one'",
+                               timeout=3000)
+        assert page.evaluate("document.getElementById('tramoya-caption').style.opacity") == "1"
+        page.reload()
+        page.wait_for_function("document.getElementById('tramoya-caption')?.textContent === 'scene one'",
+                               timeout=3000)
+        browser.close()

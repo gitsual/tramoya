@@ -174,3 +174,22 @@ def test_run_steps_wait_opens_a_wait_window_on_the_stage() -> None:
 def test_run_steps_names_the_failing_line() -> None:
     with pytest.raises(StepError, match="line 2"):
         run_steps(FakeStage(), ["point h1", "jump"], say=lambda fallback: None)
+
+
+@pytest.mark.parametrize("base, target, expected", [
+    ("http://app/workspace/inicio?scenario=ok", "?scenario=partial",
+     "http://app/workspace/inicio?scenario=partial"),
+    ("http://app/workspace/inicio?scenario=ok", "/workspace/inicio?scenario=partial",
+     "http://app/workspace/inicio?scenario=partial"),
+    ("http://app/workspace/inicio?scenario=ok", "/otra", "http://app/otra"),
+    ("http://app/workspace/inicio?scenario=ok", "http://other/x", "http://other/x"),
+    ("http://app/", "/x", "http://app/x"),
+    ("http://app", "x", "http://app/x"),
+    ("http://app/a/b", "c", "http://app/a/c"),
+    ("", "/x", "/x"),
+])
+def test_goto_resolves_like_a_browser_link(base: str, target: str, expected: str) -> None:
+    """RFC 3986: `?q` replaces the query, `/p` replaces the path, an absolute URL stands."""
+    stage = FakeStage()
+    run_steps(stage, [f"goto {target}"], say=lambda fallback: None, base_url=base)
+    assert stage.calls == [("goto", expected)]

@@ -106,6 +106,12 @@ class Stage:
         self.viewport = viewport
         self._x = viewport[0] / 2
         self._y = viewport[1] / 2
+        self._caption = ""
+        on = getattr(page, "on", None)
+        if on is not None:
+            # A full page load (goto, reload, a click that navigates) wipes the overlay's
+            # caption: put the current one back once the new document is there.
+            on("domcontentloaded", lambda *_: self._restore_caption())
 
     def beat(self, base_seconds: float = 1.0) -> None:
         """Pause for a beat, scaled by pacing (compressed when rehearsing)."""
@@ -113,7 +119,17 @@ class Stage:
 
     def caption(self, text: str) -> None:
         """Show (or, with an empty string, hide) the caption band."""
+        self._caption = text
         self.page.evaluate("(t) => window.__tramoyaCaption(t)", text)
+
+    def _restore_caption(self) -> None:
+        if not self._caption:
+            return
+        try:
+            self.page.evaluate("(t) => window.__tramoyaCaption && window.__tramoyaCaption(t)",
+                               self._caption)
+        except Exception:  # noqa: BLE001 -- the page is mid-navigation; the next load retries
+            pass
 
     def move_to_xy(self, x: float, y: float, steps: int = 15) -> None:
         self.page.mouse.move(x, y, steps=steps)

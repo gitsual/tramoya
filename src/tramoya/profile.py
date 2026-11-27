@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 DEFAULT_VIEWPORT = (1280, 720)
 
@@ -155,6 +156,13 @@ def parse_step(line: str) -> Step:
     return Step(verb, args)
 
 
+def resolve_url(base_url: str, target: str) -> str:
+    """Resolve a `goto` target against the application URL the way a browser resolves a link
+    (RFC 3986): `?q=1` replaces the query, `/path` replaces the path, `page` is relative to the
+    base's directory and an absolute URL stands as it is."""
+    return urljoin(base_url, target) if base_url else target
+
+
 def run_steps(
     stage: Any,
     steps: list[str],
@@ -187,10 +195,7 @@ def run_steps(
         elif step.verb == "press":
             stage.page.keyboard.press(a[0])
         elif step.verb == "goto":
-            target = a[0]
-            if base_url and not target.startswith(("http://", "https://")):
-                target = base_url.rstrip("/") + "/" + target.lstrip("/")
-            stage.page.goto(target)
+            stage.page.goto(resolve_url(base_url, a[0]))
         elif step.verb == "beat":
             stage.beat(float(a[0]))
         elif step.verb == "say":
